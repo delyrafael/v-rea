@@ -1,0 +1,10 @@
+numpy
+opencv-python
+Pillow
+librosa
+soundfile
+rapidocr-onnxruntime
+demucs
+torch
+openai-whisper
+yt-dlp
