@@ -20,6 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "editor-kit"))
 import ek  # noqa: E402
 
 RISE = np.zeros(1)
+DEFAULT_AVOID = r"\.com|\.co\.id|kode (promo|voucher)|diskon|sponsor|link di (deskripsi|bio)|subscribe|follow (kami|akun)"
+EDGE_HEAD, EDGE_TAIL = 20.0, 75.0     # intro / outro seconds skipped by default
 LAUGH_RE = re.compile(r"\b(ha){2,}h?\b|\bwk(wk)+\b|\bhe(he)+\b|\bngakak\b|\bkocak\b|\blucu\b|\bgila\b|\bbau tai\b|\bastaga\b|\bwah\b", re.I)
 HAHA_RE = re.compile(r"\b(ha){2,}h?\w*", re.I)
 
@@ -134,8 +136,11 @@ def overlap(a, b, zones):
 
 def find(segs, video, duration, lo, hi, top, avoid, exclude=()):
     rms, laugh, med = audio_features(video, duration, segs)
-    avoid_re = re.compile(avoid, re.I) if avoid else re.compile(r"$^")
-    zones = ad_zones(segs, avoid_re, exclude) if avoid else list(exclude)
+    avoid = f"{DEFAULT_AVOID}|{avoid}" if avoid else DEFAULT_AVOID
+    avoid_re = re.compile(avoid, re.I)
+    zones = ad_zones(segs, avoid_re, exclude)
+    if duration > 600:                                   # skip greeting + sign-off on long videos
+        zones += [(0, EDGE_HEAD), (duration - EDGE_TAIL, duration)]
     cands = []
     n = len(segs)
     for i in range(n):
