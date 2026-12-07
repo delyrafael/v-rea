@@ -111,3 +111,32 @@ the user wants automation).
   can listen to the SFX/VO themselves.
 - For multiple reference videos: ingest each, then add a "Pola Bersama"
   section listing rules shared by all references (that is the real template).
+
+Known patterns analysed so far live in `references/` (e.g. `sfx-demo-reel.md`: SFX showcase videos with a
+scrolling waveform, one-word-per-click text and cut-synced SFX).
+
+## 6. Color-grade a specific video (`scripts/grade.py`)
+
+Applies a look to a target video and writes a `.cube` LUT next to it (importable in
+CapCut / Premiere / DaVinci). Needs numpy, Pillow and ffmpeg only.
+
+```bash
+python ~/.claude/skills/video-style-reverse-engineer/scripts/grade.py INPUT.mp4 --preset warm-punchy
+python .../grade.py INPUT.mp4 --ref REFERENCE.mp4      # match the look of a reference video or still
+python .../grade.py INPUT.mp4 --params '{"temp":0.06,"contrast":0.2,"sat":-0.15}'
+python .../grade.py --list                             # presets
+```
+
+- Always run with `--preview` first: it writes `<out>_preview.jpg` (top row before, bottom row
+  after, 3 frames). Read it, adjust (`--strength 0.6`, `--vignette`, `--grain`, `--params` on top of
+  a preset), then render without `--preview`. `--start/--end` grades only that range;
+  `--lut-only` writes just the `.cube`.
+- Presets: cool-dark (style #3), warm-punchy (comedy), teal-orange, clean-bright, moody-cinematic,
+  vintage-fade, bleach-bypass, bw-contrast, neon-night.
+- `--ref` matches per-channel percentiles (p1..p99) and saturation of the target to the reference,
+  so it copies tone and colour balance, not content. Use a reference with similar lighting; a very
+  different scene gives a heavy-handed result, so lower `--strength`.
+- To copy a reference's grade from a style report: read its `Color` block (luma, p5/p95, warmth,
+  tint, saturation), then pick the nearest preset and tune `temp/tint/sat/contrast/fade` to those numbers.
+- Output keeps the original audio (stream copy) and is H.264 CRF 19 (max 18 Mbps); vignette/grain are applied
+  by ffmpeg after the LUT. Grading is in 8-bit sRGB: not a substitute for log/HDR footage grading.

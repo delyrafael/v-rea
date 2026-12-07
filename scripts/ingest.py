@@ -44,7 +44,7 @@ def fmt_t(t):
 
 def download(url, out):
     tmpl = str(out / "source.%(ext)s")
-    r = run([sys.executable, "-m", "yt_dlp", "-f", "bv*[height<=1080]+ba/b[height<=1080]/b",
+    r = run([sys.executable, "-m", "yt_dlp", "-f", "b[height<=1080][acodec!=none][vcodec!=none]/bv*[height<=1080]+ba/b[height<=1080]/b",
              "--merge-output-format", "mp4", "--no-playlist", "-o", tmpl, url])
     files = [p for p in out.glob("source.*") if p.suffix not in (".part", ".ytdl")]
     if r.returncode != 0 or not files:

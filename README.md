@@ -61,3 +61,11 @@ Useful flags: `--scene 0.2` (more sensitive cut detection), `--no-ocr`, `--no-st
 ## License
 
 MIT
+
+## Editor-kit suite
+
+`editor-kit-suite/` contains a companion set of Claude Code skills for turning long videos into finished vertical shorts:
+`editor-kit` (shared core + `pipeline.py`), `ek-clipper`, `ek-reframe`, `ek-jumpcut`, `ek-captions`, `ek-audio-clean`,
+`ek-hook-lab`, `ek-qc`, `ek-social-copy`, `ek-asset-finder`, `ek-sfx-library`, `ek-analytics`.
+Copy each folder into `~/.claude/skills/`. Each has its own `SKILL.md` with usage and measured test results.
+Requires Python with numpy, soundfile, faster-whisper, librosa, opencv, requests and a full ffmpeg build (libx264).
