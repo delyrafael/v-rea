@@ -24,8 +24,10 @@ import ek  # noqa: E402
 def first_frames_dark(path):
     r = ek.run([ek.FFMPEG, "-hide_banner", "-nostats", "-t", "1.5", "-i", str(path), "-vf", "blackdetect=d=0.15:pix_th=0.12",
                 "-an", "-f", "null", "-"])
-    m = re.search(r"black_start:0(\.0+)?\b.*black_end:([\d.]+)", r.stderr)
-    return float(m.group(2)) if m else 0.0
+    for s, e in re.findall(r"black_start:([\d.]+)\s+black_end:([\d.]+)", r.stderr):
+        if float(s) <= 0.1:                      # only darkness that starts the video counts
+            return float(e)
+    return 0.0
 
 
 def cuts_in(path, t0, t1, thr=0.3):
@@ -117,10 +119,11 @@ def rebuild(a):
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
     vf = f"scale={W}:{H},setsar=1"
     if a.title:
+        (tmp / "title.txt").write_text(a.title, encoding="utf-8")   # via file: quotes, %, : need no escaping
         font = r"C\:/Windows/Fonts/ariblk.ttf"
-        vf += (f",drawtext=fontfile='{font}':text='{a.title}':fontcolor=white:fontsize={int(H * 0.04)}:borderw=6:"
+        vf += (f",drawtext=fontfile='{font}':textfile=title.txt:expansion=none:fontcolor=white:fontsize={int(H * 0.04)}:borderw=6:"
                f"bordercolor=black:x=(w-text_w)/2:y=h*{a.title_y}")
-    ek.ff(["-ss", f"{t0:.3f}", "-i", str(v), "-t", f"{t1 - t0:.3f}", "-vf", vf, *base, str(tmp / "p0.mp4")])
+    ek.ff(["-ss", f"{t0:.3f}", "-i", str(v.resolve()), "-t", f"{t1 - t0:.3f}", "-vf", vf, *base, str(tmp / "p0.mp4")], cwd=tmp)
     parts.append("p0.mp4")
     if a.flash:
         ek.ff(["-f", "lavfi", "-i", f"color=c=white:s={W}x{H}:r={fps:.3f}:d=0.1", "-f", "lavfi", "-i",

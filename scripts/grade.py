@@ -21,6 +21,7 @@ gray (0..1 toward monochrome).
 """
 import argparse
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -325,7 +326,9 @@ def main():
     shutil.copy(lut_path, tmp / "g.cube")
     vf = ["lut3d=file=g.cube:interp=tetrahedral"]
     if vig:
-        vf.append(f"vignette=angle={0.9 - 0.5 * vig:.3f}:mode=forward")
+        # ffmpeg darkens corners by cos(angle)^4; pick the angle that matches vignette_np's preview (1 - 0.6*vig)
+        angle = math.acos((1 - 0.6 * min(max(vig, 0.0), 1.0)) ** 0.25)
+        vf.append(f"vignette=angle={angle:.3f}:mode=forward")
     if grain:
         vf.append(f"noise=alls={grain:.0f}:allf=t")
     vf.append("format=yuv420p")

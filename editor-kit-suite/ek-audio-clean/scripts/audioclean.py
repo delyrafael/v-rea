@@ -82,8 +82,7 @@ def main():
     cmd += ["-af", ",".join([*aflt, ln]), "-map", "0:a"]
     if info["has_video"]:
         cmd += ["-map", "1:v", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart"]
-    else:
-        cmd += ["-ar", "48000"]
+    cmd += ["-ar", "48000"]                     # loudnorm upsamples internally; without this the output is 96 kHz
     out.parent.mkdir(parents=True, exist_ok=True)
     ek.ff([*cmd, str(out)])
     import shutil

@@ -31,10 +31,10 @@ def build_groups(words, a):
 
 
 def ass_time(t):
-    t = max(0.0, t)
-    h, rem = divmod(t, 3600)
-    m, s = divmod(rem, 60)
-    return f"{int(h)}:{int(m):02d}:{s:05.2f}"
+    s, cs = divmod(int(round(max(0.0, t) * 100)), 100)
+    m, s = divmod(s, 60)
+    h, m = divmod(m, 60)
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
 def write_srt(groups, path, rel):
@@ -113,15 +113,16 @@ def main():
     info = ek.probe(v)
     out = Path(a.out_dir) if a.out_dir else v.parent
     out.mkdir(parents=True, exist_ok=True)
-    stem = v.stem + (f"_{int(a.start)}-{int(a.end)}" if a.start is not None else "")
     start = a.start or 0.0
-    end = a.end if a.end is not None else info["duration"] + start
+    end = a.end if a.end is not None else info["duration"]
+    cut = a.start is not None or a.end is not None
+    stem = v.stem + (f"_{int(start)}-{int(end)}" if cut else "")
 
     if a.transcript:
         segs = ek.load_transcript(a.transcript)
     else:
         vocab = [x.strip() for x in a.vocab.split(",") if x.strip()] or None
-        segs = ek.transcribe(v, a.lang, a.model, vocab, start=a.start, end=a.end if a.start is not None else None)
+        segs = ek.transcribe(v, a.lang, a.model, vocab, start=a.start, end=a.end)
     words = ek.words_of(segs, start, end)
     fx = json.load(open(a.fixes, encoding="utf-8")) if a.fixes else {}
     words = ek.apply_fixes(words, fx.get("words", {}), fx.get("pairs"))
@@ -154,7 +155,7 @@ def main():
         if a.start is not None:
             cmd += ["-ss", f"{start:.3f}"]
         cmd += ["-i", str(v.resolve())]
-        if a.start is not None:
+        if cut:
             cmd += ["-t", f"{end - start:.3f}"]
         cmd += ["-vf", "ass=c.ass:fontsdir=fonts", "-c:v", "libx264", "-crf", "19", "-preset", "medium",
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(dest.resolve())]

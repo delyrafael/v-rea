@@ -3,6 +3,7 @@
 Import from any skill script:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "editor-kit")); import ek
 """
+import hashlib
 import json
 import os
 import re
@@ -54,7 +55,11 @@ def probe(path):
     if v and v.get("r_frame_rate", "0/1") != "0/0":
         n, d = v["r_frame_rate"].split("/")
         fps = float(n) / float(d) if float(d) else 0.0
-    return dict(duration=float(j["format"].get("duration") or 0), size=int(j["format"].get("size") or 0),
+    avg = 0.0
+    if v:
+        n, _, d = v.get("avg_frame_rate", "0/0").partition("/")
+        avg = float(n) / float(d) if float(d or 0) else 0.0
+    return dict(avg_fps=avg or fps, duration=float(j["format"].get("duration") or 0), size=int(j["format"].get("size") or 0),
                 width=int(v["width"]) if v else 0, height=int(v["height"]) if v else 0, fps=fps,
                 vcodec=v["codec_name"] if v else None, acodec=a["codec_name"] if a else None,
                 has_audio=a is not None, has_video=v is not None, sr=int(a["sample_rate"]) if a else 0,
@@ -62,10 +67,10 @@ def probe(path):
 
 
 def fmt_ts(t, sep=","):
-    t = max(0.0, float(t))
-    h, rem = divmod(t, 3600)
-    m, s = divmod(rem, 60)
-    return f"{int(h):02d}:{int(m):02d}:{int(s):02d}{sep}{int(round((s - int(s)) * 1000)) % 1000:03d}"
+    s, ms = divmod(int(round(max(0.0, float(t)) * 1000)), 1000)      # round once so 999.6 ms carries over
+    m, s = divmod(s, 60)
+    h, m = divmod(m, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
 
 
 def load_audio(path, sr=16000, start=None, end=None):
@@ -85,7 +90,11 @@ def load_audio(path, sr=16000, start=None, end=None):
 def transcribe(path, lang="id", model="small", vocab=None, cache=True, start=None, end=None, quiet=False):
     """Return [{s,e,text,words:[{w,s,e}]}] with ABSOLUTE times (offset by `start`). Cached next to the media."""
     path = Path(path)
-    tag = f"{model}.{lang}" + (f".{start or 0:.1f}-{end:.1f}" if (start or end) else "")
+    tag = f"{model}.{lang}"
+    if start or end is not None:
+        tag += f".{start or 0:.1f}-" + ("end" if end is None else f"{end:.1f}")
+    st = path.stat()                                   # a re-rendered file or new vocab must not reuse old words
+    tag += "." + hashlib.sha1(f"{st.st_size}|{st.st_mtime_ns}|{','.join(vocab or [])}".encode()).hexdigest()[:10]
     cp = path.with_suffix(path.suffix + f".{tag}.transcript.json")
     if cache and cp.exists():
         return json.loads(cp.read_text(encoding="utf-8"))

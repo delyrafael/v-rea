@@ -11,6 +11,7 @@ Each result carries license + attribution text so the credit line can be pasted 
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -85,8 +86,8 @@ def freesound(q, kind, n):
     if not key:
         raise SystemExit("set FREESOUND_API_KEY (free at freesound.org/apiv2/apply)")
     r = requests.get("https://freesound.org/apiv2/search/text/", params={
-        "query": q, "token": key, "page_size": n, "fields": "id,name,username,license,previews,url,duration",
-        "filter": 'license:("Creative Commons 0" OR "Attribution")'}, headers=UA, timeout=T)
+        "query": q, "page_size": n, "fields": "id,name,username,license,previews,url,duration",
+        "filter": 'license:("Creative Commons 0" OR "Attribution")'}, headers={**UA, "Authorization": f"Token {key}"}, timeout=T)
     r.raise_for_status()
     return [dict(source="freesound", id=x["id"], title=x["name"], url=x["previews"]["preview-hq-mp3"], page=x["url"],
                  license=x["license"], creator=x["username"], attribution=f"'{x['name']}' by {x['username']} (freesound.org)",
@@ -98,9 +99,16 @@ DEFAULT = {"image": "openverse", "audio": "openverse", "video": "pexels"}
 BLOCKED = ("pinterest.", "pinimg.com", "instagram.com", "tiktok.com", "gettyimages.", "shutterstock.com")
 
 
+def redact(msg):
+    return re.sub(r"([?&](?:key|token)=)[^&\s]+", r"\1***", msg)
+
+
 def cmd_search(a):
     src = a.source or DEFAULT[a.kind]
-    res = SOURCES[src](a.query, a.kind, a.limit)
+    try:
+        res = SOURCES[src](a.query, a.kind, a.limit)
+    except requests.RequestException as e:          # the message holds the full URL; Pixabay's has the key
+        raise SystemExit(redact(f"{src} search failed: {e}")) from None
     for i, x in enumerate(res, 1):
         print(f"{i:2d}. [{x['license']}] {str(x.get('title'))[:50]} | {x.get('creator')} | {x['url']}")
     if a.json:
@@ -122,6 +130,10 @@ def cmd_get(a):
            "audio/ogg": ".ogg", "audio/wav": ".wav"}.get(ctype.split(";")[0].strip(), Path(urlparse(a.url).path).suffix or ".bin")
     name = (Path(urlparse(a.url).path).stem or "asset")[:40] + ext
     dest = out / name
+    n = 2
+    while dest.exists() or Path(str(dest) + ".license.json").exists():    # never overwrite an earlier asset
+        dest = out / f"{Path(name).stem}_{n}{ext}"
+        n += 1
     size = 0
     with open(dest, "wb") as f:
         for ch in r.iter_content(65536):

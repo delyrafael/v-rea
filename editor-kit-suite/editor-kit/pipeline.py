@@ -92,10 +92,10 @@ def main():
         if a.fixes:
             cmd += ["--fixes", a.fixes]
         step("captions burn-in", cmd)
-        cap = sorted((work / "cap").glob("*_captioned.mp4"))
-        if not cap:
+        cap = work / "cap" / f"{cur.stem}_captioned.mp4"      # exact name: older runs may have left other files
+        if not cap.exists():
             sys.exit("captions step produced no video")
-        cur = cap[-1]
+        cur = cap
     final = out / f"{name}.mp4"
     cmd = [script("ek-audio-clean", "audioclean.py"), cur, "--out", final]
     if a.music:

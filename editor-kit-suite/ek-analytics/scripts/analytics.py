@@ -54,10 +54,35 @@ def map_cols(header):
     return out
 
 
-def num(v):
+COUNTS = ("views", "likes", "comments", "shares", "saves", "followers")
+
+
+def decimal_form(s, count):
+    """'12,5' -> '12.5', '1.234' (a count) -> '1234', '1.234,5' -> '1234.5', '1,234.5' -> '1234.5'."""
+    m = re.fullmatch(r"(-?[\d.,]+)\s*([a-z]*)", s)
+    if not m:
+        return s
+    n, suf = m.groups()
+    seps = [c for c in n if c in ".,"]
+    if not seps:
+        return n + suf
+    last = seps[-1]
+    head, _, tail = n.rpartition(last)
+    if len(set(seps)) == 2:
+        thousands = False
+    else:
+        thousands = len(seps) > 1 or (count and not suf and len(tail) == 3 and head.lstrip("-") != "0")
+    if thousands:
+        return n.replace(last, "") + suf
+    return head.replace(".", "").replace(",", "") + "." + tail + suf
+
+
+def num(v, count=False):
     if v is None:
         return None
-    s = str(v).strip().lower().replace(",", "").replace("%", "")
+    if isinstance(v, (int, float)):                       # JSON numbers are already unambiguous
+        return float(v)
+    s = decimal_form(str(v).strip().lower().replace("%", "").strip(), count)
     if not s or s in ("-", "n/a", "na"):
         return None
     m = re.fullmatch(r"(\d+):(\d+)(?::(\d+))?", s)           # mm:ss or hh:mm:ss
@@ -91,7 +116,7 @@ def load(path):
     cm = map_cols(header)
     vids = []
     for r in rows:
-        v = {k: (r.get(h) if k == "title" else num(r.get(h))) for k, h in cm.items()}
+        v = {k: (r.get(h) if k == "title" else num(r.get(h), k in COUNTS)) for k, h in cm.items()}
         if v.get("views") is None:
             continue
         vids.append(v)
